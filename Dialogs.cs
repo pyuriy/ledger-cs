@@ -27,14 +27,16 @@ sealed class EntryDialog : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(420, 420);
+        AutoScaleMode = AutoScaleMode.Font;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        MinimumSize = new Size(460, 520);
         BackColor = Theme.Surface;
         Font = new Font("Segoe UI", 10);
-        Padding = new Padding(16);
 
-        amount.Width = 360;
-        note.Width = 360;
-        category.Width = 360;
+        amount.Dock = DockStyle.Fill;
+        note.Dock = DockStyle.Fill;
+        category.Dock = DockStyle.Fill;
         date.Width = 180;
         date.Format = DateTimePickerFormat.Custom;
         date.CustomFormat = "yyyy-MM-dd";
@@ -43,36 +45,75 @@ sealed class EntryDialog : Form
         amount.Text = editing is null ? "" : Money.Input(editing.AmountCents);
         note.Text = editing?.Note ?? "";
 
+        income.AutoSize = true;
+        expense.AutoSize = true;
+        income.MinimumSize = new Size(96, 34);
+        expense.MinimumSize = new Size(96, 34);
         income.Click += (_, _) => SetKind("income");
         expense.Click += (_, _) => SetKind("expense");
         amount.TextChanged += (_, _) => UpdatePreview();
         date.ValueChanged += (_, _) => UpdatePreview();
 
-        var save = new Button { Text = editing is null ? "Add" : "Save", DialogResult = DialogResult.None, Width = 120, Height = 36 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 120, Height = 36 };
+        var save = new Button
+        {
+            Text = editing is null ? "Add" : "Save",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            MinimumSize = new Size(108, 36),
+            Padding = new Padding(16, 6, 16, 6),
+        };
+        var cancel = new Button
+        {
+            Text = "Cancel",
+            DialogResult = DialogResult.Cancel,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            MinimumSize = new Size(108, 36),
+            Padding = new Padding(16, 6, 16, 6),
+        };
         save.Click += (_, _) => Submit();
         AcceptButton = save;
         CancelButton = cancel;
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, AutoSize = false };
-        layout.RowCount = 8;
-        layout.Controls.Add(Row(income, expense));
-        layout.Controls.Add(LabelOf("Amount"));
-        layout.Controls.Add(amount);
-        layout.Controls.Add(LabelOf("Category"));
-        layout.Controls.Add(category);
-        layout.Controls.Add(LabelOf("Note"));
-        layout.Controls.Add(note);
-        layout.Controls.Add(LabelOf("Date"));
-        var bottom = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = false };
-        bottom.Controls.Add(date);
-        layout.Controls.Add(bottom);
-        layout.Controls.Add(preview);
-        var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Bottom, Height = 48 };
+        var buttons = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            AutoSize = true,
+            WrapContents = false,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 16, 0, 0),
+        };
         buttons.Controls.Add(save);
         buttons.Controls.Add(cancel);
-        Controls.Add(layout);
-        Controls.Add(buttons);
+
+        var root = new TableLayoutPanel
+        {
+            ColumnCount = 1,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill,
+            Padding = new Padding(20),
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 400));
+        void AddRow(Control control)
+        {
+            var row = root.RowCount++;
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(control, 0, row);
+        }
+        AddRow(Row(income, expense));
+        AddRow(LabelOf("Amount"));
+        AddRow(amount);
+        AddRow(LabelOf("Category"));
+        AddRow(category);
+        AddRow(LabelOf("Note"));
+        AddRow(note);
+        AddRow(LabelOf("Date"));
+        AddRow(date);
+        preview.Margin = new Padding(0, 12, 0, 0);
+        AddRow(preview);
+        AddRow(buttons);
+        Controls.Add(root);
         SetKind(kind);
         UpdatePreview();
     }

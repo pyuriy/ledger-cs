@@ -8,7 +8,7 @@
     <AssemblyName>ledger</AssemblyName>
     <RootNamespace>Ledger</RootNamespace>
     <ApplicationTitle>Ledger</ApplicationTitle>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <SupportedOSPlatformVersion>7.0</SupportedOSPlatformVersion>
