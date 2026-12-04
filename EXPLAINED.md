@@ -21,12 +21,15 @@ A named mutex, `Local\pyuriy.ledger.cs`, stops a second copy. Two copies would w
 [MainForm.cs](MainForm.cs) is the window.
 
 - The month is a `DateTime` on the first day of the month. **<** and **>** add or subtract a month. Only entries whose date starts with `YYYY-MM` are counted. Nothing carries over from last month.
-- The large number is income minus expenses for that month, in cents, printed as Canadian dollars.
-- [SpendChart.cs](SpendChart.cs) paints a ring from those expense totals. Colours repeat through seven fixed colours. There is no chart library.
-- The goal bar is this month's remaining, if it is positive, against the target. It is not a balance across months.
-- The list groups rows by date. **All**, **Income**, and **Expenses** only change what the list shows.
+- The large number is income minus expenses for that month, in cents. Under it, the window shows income, spent, and what is still needed to reach the goal. `Money.Format` prints an explicit `$1,450.00`, with a comma and a period, so the digits do not depend on the Windows language.
+- [SpendChart.cs](SpendChart.cs) paints a ring from those expense totals. Colours repeat through seven fixed colours. There is no chart library. Each legend row is at least as tall as the measured text, so a letter such as **g** and the comma in `$1,450.00` are not clipped. The amount and the percent sit on the right of the name.
+- The savings bar is `GoalBar` in the same file. It paints a pine bar, not the green Windows progress bar. The fill is this month's remaining, if it is positive, against the target. It is not a balance across months.
+- The list does not group rows. The date column shows `Dec 5`, which fits. `SizeColumns()` sizes the other columns from the screen scale (`DeviceDpi / 96`) and gives the leftover width to the note. **All**, **Income**, and **Expenses** only change what the list shows.
+- The top of the window uses rows that grow with their text, so the income line is not hidden under the large number. The Spending title and the Categories button are a header above the chart, and that header is as tall as the button.
 
 [Dialogs.cs](Dialogs.cs) is the add and edit form, the category list, and the goal form. The add form shows what the remaining balance would become before you save.
+
+The dialogs grow to fit their contents (`AutoSize`). Buttons use `AutoSize` as well, with a minimum size and padding, so **Remove**, **Save**, and **Cancel** are not cut down to **Remo** or **Sav** when Windows scales the font. The fields are stacked in a `TableLayoutPanel`. An earlier goal window used a `FlowLayoutPanel` that wrapped, which put **Save** beside the name and off the right edge. That panel is gone. **Save** and **Cancel** are their own row under the target. The entry window's date, preview, and buttons are their own rows too, not a bar laid over the date.
 
 Every change that should be kept calls `Book.Save()`.
 
