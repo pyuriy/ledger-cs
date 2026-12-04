@@ -7,14 +7,19 @@ sealed class MainForm : Form
     string filter = "all";
     Tx? undo;
 
-    readonly Label monthLabel = new() { AutoSize = true, Font = new Font("Segoe UI", 14, FontStyle.Bold), ForeColor = Theme.Ink };
-    readonly Label balance = new() { AutoSize = true, Font = new Font("Segoe UI", 28, FontStyle.Bold) };
-    readonly Label incomeLabel = new() { AutoSize = true };
-    readonly Label spentLabel = new() { AutoSize = true };
-    readonly Label goalLabel = new() { AutoSize = true };
-    readonly Label goalName = new() { AutoSize = true, Font = new Font("Segoe UI", 12, FontStyle.Bold) };
-    readonly ProgressBar goalBar = new() { Width = 280, Height = 18, Style = ProgressBarStyle.Continuous };
+    readonly Label caption = new() { AutoSize = true, ForeColor = Theme.Muted, Text = "Left this month" };
+    readonly Label monthLabel = new() { AutoSize = true, Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Theme.Ink, Margin = new Padding(8, 6, 8, 0) };
+    readonly Label balance = new() { AutoSize = true, Font = new Font("Segoe UI", 32, FontStyle.Bold), Margin = new Padding(0, 0, 0, 0) };
+    readonly Label incomeLabel = new() { AutoSize = true, Margin = new Padding(0, 4, 28, 0) };
+    readonly Label spentLabel = new() { AutoSize = true, Margin = new Padding(0, 4, 28, 0) };
+    readonly Label goalLabel = new() { AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+    readonly Label goalName = new() { AutoSize = true, Font = new Font("Segoe UI", 16, FontStyle.Bold), Margin = new Padding(0, 4, 0, 2) };
+    readonly Label goalAmount = new() { AutoSize = true, Font = new Font("Segoe UI", 14), Margin = new Padding(0, 0, 0, 10) };
+    readonly GoalBar goalBar = new() { Height = 18, Width = 280, Margin = new Padding(0, 6, 0, 14) };
     readonly SpendChart chart = new() { Dock = DockStyle.Fill };
+    readonly Panel chartHeader = new() { Dock = DockStyle.Top, Height = 44 };
+    readonly FlowLayoutPanel tools = new() { Dock = DockStyle.Top, Height = 48, WrapContents = false, Padding = new Padding(0, 4, 0, 8) };
+    readonly FlowLayoutPanel actions = new() { Dock = DockStyle.Bottom, Height = 48, WrapContents = false, Padding = new Padding(0, 8, 0, 0) };
     readonly ListView list = new()
     {
         Dock = DockStyle.Fill,
@@ -22,7 +27,8 @@ sealed class MainForm : Form
         FullRowSelect = true,
         GridLines = false,
         HideSelection = false,
-        ShowGroups = true,
+        BorderStyle = BorderStyle.None,
+        HeaderStyle = ColumnHeaderStyle.Nonclickable,
     };
     readonly Button clearSample = new() { Text = "Clear sample", AutoSize = true, Visible = false };
     readonly Button undoButton = new() { Text = "Undo delete", AutoSize = true, Visible = false };
@@ -31,98 +37,143 @@ sealed class MainForm : Form
     {
         this.book = book;
         Text = "Ledger";
+        AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size(1080, 760);
-        MinimumSize = new Size(860, 640);
+        ClientSize = new Size(1120, 820);
+        MinimumSize = new Size(920, 680);
         BackColor = Theme.Paper;
         Font = new Font("Segoe UI", 10);
         ForeColor = Theme.Ink;
 
-        list.Columns.Add("Date", 110);
-        list.Columns.Add("Type", 90);
-        list.Columns.Add("Category", 140);
-        list.Columns.Add("Note", 360);
-        list.Columns.Add("Amount", 120);
+        list.Columns.Add("Date", 100);
+        list.Columns.Add("Type", 110);
+        list.Columns.Add("Category", 150);
+        list.Columns.Add("Note", 280);
+        list.Columns.Add("Amount", 130);
         list.DoubleClick += (_, _) => EditSelected();
 
         var prev = MakeButton("<", () => { month = month.AddMonths(-1); ShowMonth(); });
         var next = MakeButton(">", () => { month = month.AddMonths(1); ShowMonth(); });
-        var monthRow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, FlowDirection = FlowDirection.LeftToRight };
+        var monthRow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            WrapContents = false,
+            FlowDirection = FlowDirection.LeftToRight,
+            Margin = new Padding(0, 0, 0, 4),
+        };
         monthRow.Controls.Add(prev);
         monthRow.Controls.Add(monthLabel);
         monthRow.Controls.Add(next);
 
-        var numbers = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false };
+        var numbers = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoSize = true,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Margin = new Padding(0, 0, 0, 8),
+        };
+        numbers.Controls.Add(caption);
         numbers.Controls.Add(balance);
-        var stats = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
+        var stats = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 0) };
         stats.Controls.Add(incomeLabel);
-        stats.Controls.Add(Gap());
         stats.Controls.Add(spentLabel);
-        stats.Controls.Add(Gap());
         stats.Controls.Add(goalLabel);
         numbers.Controls.Add(stats);
 
         var categories = MakeButton("Categories", EditCategories);
+        categories.Dock = DockStyle.Right;
+        var spendTitle = new Label
+        {
+            Text = "Spending",
+            Dock = DockStyle.Left,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Font = new Font("Segoe UI", 14, FontStyle.Bold),
+            AutoSize = false,
+            Width = 180,
+        };
+        chartHeader.Controls.Add(spendTitle);
+        chartHeader.Controls.Add(categories);
         var chartCard = Card();
         chartCard.Controls.Add(chart);
-        chartCard.Controls.Add(new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            Height = 36,
-            WrapContents = false,
-            Controls = { categories, new Label { Text = "Spending", AutoSize = true, Font = new Font("Segoe UI", 12, FontStyle.Bold), Margin = new Padding(8, 6, 0, 0) } },
-        });
+        chartCard.Controls.Add(chartHeader);
 
         var editGoal = MakeButton("Edit goal", EditGoal);
+        editGoal.Margin = new Padding(0, 14, 0, 0);
         var goalCard = Card();
-        var goalBody = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(12), WrapContents = false };
+        var goalBody = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            Padding = new Padding(8, 4, 8, 8),
+            WrapContents = false,
+        };
         goalBody.Controls.Add(new Label { Text = "Savings goal", AutoSize = true, ForeColor = Theme.Muted });
         goalBody.Controls.Add(goalName);
+        goalBody.Controls.Add(goalAmount);
         goalBody.Controls.Add(goalBar);
         goalBody.Controls.Add(editGoal);
         goalCard.Controls.Add(goalBody);
 
-        var middle = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2 };
-        middle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
-        middle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+        var middle = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = new Padding(0) };
+        middle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64));
+        middle.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36));
         middle.Controls.Add(chartCard, 0, 0);
         middle.Controls.Add(goalCard, 1, 0);
 
-        var all = FilterButton("all", "All");
-        var inc = FilterButton("income", "Income");
-        var exp = FilterButton("expense", "Expenses");
-        var export = MakeButton("Export", ExportCsv);
-        var import = MakeButton("Import", ImportCsv);
-        var addIncome = MakeButton("Add income", () => Add("income"));
-        var addExpense = MakeButton("Add expense", () => Add("expense"));
-        var edit = MakeButton("Edit", EditSelected);
-        var delete = MakeButton("Delete", DeleteSelected);
-        var clear = MakeButton("Clear this month", ClearMonth);
+        foreach (var control in new Control[]
+        {
+            FilterButton("all", "All"),
+            FilterButton("income", "Income"),
+            FilterButton("expense", "Expenses"),
+            MakeButton("Export", ExportCsv),
+            MakeButton("Import", ImportCsv),
+            clearSample,
+            undoButton,
+        })
+            tools.Controls.Add(control);
+        foreach (var control in new Control[]
+        {
+            MakeButton("Add income", () => Add("income")),
+            MakeButton("Add expense", () => Add("expense")),
+            MakeButton("Edit", EditSelected),
+            MakeButton("Delete", DeleteSelected),
+            MakeButton("Clear this month", ClearMonth),
+        })
+            actions.Controls.Add(control);
         clearSample.Click += (_, _) => ClearMonth();
         undoButton.Click += (_, _) => Undo();
 
-        var tools = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 40, WrapContents = false };
-        foreach (var control in new Control[] { all, inc, exp, export, import, clearSample, undoButton })
-            tools.Controls.Add(control);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44, WrapContents = false };
-        foreach (var control in new Control[] { addIncome, addExpense, edit, delete, clear })
-            actions.Controls.Add(control);
         var entries = Card();
+        entries.Padding = new Padding(8, 4, 8, 8);
         entries.Controls.Add(list);
         entries.Controls.Add(actions);
         entries.Controls.Add(tools);
 
-        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(16) };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 42));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 58));
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(20, 16, 20, 12) };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 46));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 54));
         root.Controls.Add(monthRow, 0, 0);
         root.Controls.Add(numbers, 0, 1);
         root.Controls.Add(middle, 0, 2);
         root.Controls.Add(entries, 0, 3);
         Controls.Add(root);
+        Resize += (_, _) => SizeColumns();
         ShowMonth();
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        var button = tools.Controls.Count > 0 ? tools.Controls[0].Height : 32;
+        chartHeader.Height = button + 8;
+        tools.Height = button + 16;
+        actions.Height = button + 16;
+        goalBar.Width = Math.Max(160, goalBar.Parent?.ClientSize.Width - 24 ?? 240);
+        SizeColumns();
     }
 
     void ShowMonth()
@@ -139,9 +190,11 @@ sealed class MainForm : Form
         spentLabel.Text = "Spent  " + Money.Format(spent);
         var toward = Math.Max(0, remaining);
         goalLabel.Text = remaining < 0 ? "Over  " + Money.Format(remaining) : "To goal  " + Money.Format(Math.Max(0, book.Goal.TargetCents - toward));
-        goalName.Text = book.Goal.Name + "   " + Money.Format(book.Goal.TargetCents);
+        goalName.Text = book.Goal.Name;
+        goalAmount.Text = Money.Format(book.Goal.TargetCents);
         goalBar.Maximum = Math.Max(1, book.Goal.TargetCents);
         goalBar.Value = Math.Clamp(toward, 0, goalBar.Maximum);
+        goalBar.Invalidate();
 
         chart.Slices.Clear();
         var sums = new Dictionary<string, int>();
@@ -165,25 +218,20 @@ sealed class MainForm : Form
             .OrderByDescending(t => t.Date).ThenByDescending(t => t.CreatedAt).ToList();
         list.BeginUpdate();
         list.Items.Clear();
-        list.Groups.Clear();
-        foreach (var group in visible.GroupBy(t => t.Date))
+        foreach (var tx in visible)
         {
-            var header = DateTime.ParseExact(group.Key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+            var when = DateTime.ParseExact(tx.Date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
                 .ToString("MMM d", System.Globalization.CultureInfo.GetCultureInfo("en-CA"));
-            var view = new ListViewGroup(header);
-            list.Groups.Add(view);
-            foreach (var tx in group)
-            {
-                var item = new ListViewItem(tx.Date) { Group = view, Tag = tx.Id, UseItemStyleForSubItems = false };
-                item.SubItems.Add(tx.Kind == "income" ? "Income" : "Expense");
-                item.SubItems.Add(book.Label(tx.Kind, tx.Category));
-                item.SubItems.Add(tx.Note);
-                var amount = item.SubItems.Add(Money.Signed(tx.AmountCents, tx.Kind));
-                amount.ForeColor = tx.Kind == "income" ? Theme.Pine : Theme.Ink;
-                list.Items.Add(item);
-            }
+            var item = new ListViewItem(when) { Tag = tx.Id, UseItemStyleForSubItems = false };
+            item.SubItems.Add(tx.Kind == "income" ? "Income" : "Expense");
+            item.SubItems.Add(book.Label(tx.Kind, tx.Category));
+            item.SubItems.Add(tx.Note);
+            var amount = item.SubItems.Add(Money.Signed(tx.AmountCents, tx.Kind));
+            amount.ForeColor = tx.Kind == "income" ? Theme.Pine : Theme.Ink;
+            list.Items.Add(item);
         }
         list.EndUpdate();
+        SizeColumns();
         clearSample.Visible = rows.Count > 0 && rows.All(t => t.Id.StartsWith("seed-", StringComparison.Ordinal));
     }
 
@@ -353,5 +401,16 @@ sealed class MainForm : Form
         Margin = new Padding(0, 0, 12, 12),
     };
 
-    static Control Gap() => new Label { Text = "    ", AutoSize = true };
+    void SizeColumns()
+    {
+        if (list.Columns.Count < 5 || list.ClientSize.Width < 80) return;
+        var scale = Math.Max(1f, DeviceDpi / 96f);
+        int WidthOf(int value) => (int)Math.Round(value * scale);
+        list.Columns[0].Width = WidthOf(88);
+        list.Columns[1].Width = WidthOf(100);
+        list.Columns[2].Width = WidthOf(130);
+        list.Columns[4].Width = WidthOf(120);
+        var used = list.Columns[0].Width + list.Columns[1].Width + list.Columns[2].Width + list.Columns[4].Width;
+        list.Columns[3].Width = Math.Max(WidthOf(140), list.ClientSize.Width - used - 8);
+    }
 }

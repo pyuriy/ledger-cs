@@ -5,8 +5,6 @@ namespace Ledger;
 
 static class Money
 {
-    static readonly CultureInfo Cad = CultureInfo.GetCultureInfo("en-CA");
-
     public static bool TryParse(string input, out int cents)
     {
         cents = 0;
@@ -26,7 +24,7 @@ static class Money
     public static string Format(int cents)
     {
         var abs = Math.Abs(cents);
-        var text = (abs / 100m).ToString("C2", Cad);
+        var text = "$" + (abs / 100m).ToString("#,##0.00", CultureInfo.InvariantCulture);
         return cents < 0 ? "−" + text : text;
     }
 
