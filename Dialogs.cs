@@ -330,18 +330,22 @@ sealed class GoalDialog : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(420, 240);
+        AutoScaleMode = AutoScaleMode.Font;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        MinimumSize = new Size(420, 280);
         BackColor = Theme.Surface;
         Font = new Font("Segoe UI", 10);
-        var name = new TextBox { Text = goal.Name, Width = 320 };
-        var amount = new TextBox { Text = Money.Input(goal.TargetCents), Width = 160 };
+
+        var name = new TextBox { Text = goal.Name, Dock = DockStyle.Fill };
+        var amount = new TextBox { Text = Money.Input(goal.TargetCents), Dock = DockStyle.Left, Width = 160 };
         var save = new Button
         {
             Text = "Save",
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             MinimumSize = new Size(108, 36),
-            Padding = new Padding(14, 6, 14, 6),
+            Padding = new Padding(16, 6, 16, 6),
         };
         var cancel = new Button
         {
@@ -350,7 +354,7 @@ sealed class GoalDialog : Form
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             MinimumSize = new Size(108, 36),
-            Padding = new Padding(14, 6, 14, 6),
+            Padding = new Padding(16, 6, 16, 6),
         };
         AcceptButton = save;
         CancelButton = cancel;
@@ -369,19 +373,38 @@ sealed class GoalDialog : Form
             DialogResult = DialogResult.OK;
             Close();
         };
-        var layout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(16) };
-        layout.Controls.Add(new Label { Text = "Name", AutoSize = true });
-        layout.Controls.Add(name);
-        layout.Controls.Add(new Label { Text = "Target", AutoSize = true, Margin = new Padding(0, 8, 0, 0) });
-        layout.Controls.Add(amount);
-        layout.Controls.Add(Row(save, cancel));
-        Controls.Add(layout);
-    }
 
-    static FlowLayoutPanel Row(params Control[] controls)
-    {
-        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 12, 0, 0) };
-        foreach (var control in controls) row.Controls.Add(control);
-        return row;
+        var buttons = new FlowLayoutPanel
+        {
+            FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            Margin = new Padding(0, 16, 0, 0),
+        };
+        buttons.Controls.Add(save);
+        buttons.Controls.Add(cancel);
+
+        var root = new TableLayoutPanel
+        {
+            ColumnCount = 1,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill,
+            Padding = new Padding(20),
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 360));
+        void AddRow(Control control)
+        {
+            var row = root.RowCount++;
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(control, 0, row);
+        }
+        AddRow(new Label { Text = "Name", AutoSize = true, Margin = new Padding(0, 0, 0, 4) });
+        AddRow(name);
+        AddRow(new Label { Text = "Target", AutoSize = true, Margin = new Padding(0, 12, 0, 4) });
+        AddRow(amount);
+        AddRow(buttons);
+        Controls.Add(root);
     }
 }
