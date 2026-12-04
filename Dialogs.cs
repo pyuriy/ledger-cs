@@ -160,7 +160,8 @@ sealed class EntryDialog : Form
 sealed class CategoryDialog : Form
 {
     readonly Book book;
-    readonly ListBox list = new() { IntegralHeight = false, Width = 360, Height = 220 };
+    readonly ListBox list = new() { IntegralHeight = false, Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle };
+    readonly TextBox name = new() { Dock = DockStyle.Fill, PlaceholderText = "New category" };
 
     public CategoryDialog(Book book)
     {
@@ -170,58 +171,110 @@ sealed class CategoryDialog : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(420, 420);
+        AutoScaleMode = AutoScaleMode.Font;
+        ClientSize = new Size(460, 500);
+        MinimumSize = new Size(460, 500);
         BackColor = Theme.Surface;
         Font = new Font("Segoe UI", 10);
 
         var hint = new Label
         {
-            Text = "Spending categories. Other stays. A category with entries cannot be removed.",
-            AutoSize = false,
-            Width = 380,
-            Height = 40,
+            Text = "Spending categories. Other stays. A category that still has entries cannot be removed.",
+            AutoSize = true,
+            MaximumSize = new Size(420, 0),
             ForeColor = Theme.Muted,
+            Margin = new Padding(0, 0, 0, 12),
         };
-        var name = new TextBox { Width = 240, PlaceholderText = "Pets" };
-        var add = new Button { Text = "Add", Width = 90, Height = 28 };
-        var remove = new Button { Text = "Remove", Width = 90, Height = 28 };
-        add.Click += (_, _) =>
-        {
-            var message = book.AddCategory(name.Text);
-            if (message is not null) MessageBox.Show(this, message, "Ledger");
-            else { name.Clear(); Fill(); }
-        };
-        remove.Click += (_, _) =>
-        {
-            if (list.SelectedItem is not Cat cat) return;
-            var message = book.RemoveCategory(cat.Id);
-            if (message is not null) MessageBox.Show(this, message, "Ledger");
-            else Fill();
-        };
-        var close = new Button { Text = "Close", DialogResult = DialogResult.OK, Width = 90, Height = 32 };
+        var add = DialogButton("Add");
+        var remove = DialogButton("Remove");
+        var close = DialogButton("Close");
+        close.DialogResult = DialogResult.Cancel;
+        AcceptButton = add;
         CancelButton = close;
-        var layout = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, Padding = new Padding(16), WrapContents = false };
-        layout.Controls.Add(hint);
-        layout.Controls.Add(list);
-        layout.Controls.Add(Row(name, add));
-        layout.Controls.Add(Row(remove, close));
-        Controls.Add(layout);
+        add.Click += (_, _) => AddCategory();
+        remove.Click += (_, _) => RemoveSelected();
+
+        var addRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 12, 0, 0) };
+        addRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        addRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        name.Margin = new Padding(0, 4, 8, 0);
+        add.Margin = new Padding(0, 0, 0, 0);
+        addRow.Controls.Add(name, 0, 0);
+        addRow.Controls.Add(add, 1, 0);
+
+        var buttons = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true, Margin = new Padding(0, 16, 0, 0) };
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+        remove.Anchor = AnchorStyles.Left;
+        close.Anchor = AnchorStyles.Right;
+        buttons.Controls.Add(remove, 0, 0);
+        buttons.Controls.Add(close, 1, 0);
+
+        var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(20) };
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.Controls.Add(hint, 0, 0);
+        root.Controls.Add(list, 0, 1);
+        root.Controls.Add(addRow, 0, 2);
+        root.Controls.Add(buttons, 0, 3);
+        Controls.Add(root);
         Fill();
     }
 
-    void Fill()
+    void AddCategory()
+    {
+        var label = name.Text;
+        var message = book.AddCategory(label);
+        if (message is not null)
+        {
+            MessageBox.Show(this, message, "Ledger");
+            name.Focus();
+            return;
+        }
+        name.Clear();
+        Fill(label.Trim());
+        name.Focus();
+    }
+
+    void RemoveSelected()
+    {
+        if (list.SelectedItem is not Cat cat)
+        {
+            MessageBox.Show(this, "Select a category first.", "Ledger");
+            return;
+        }
+        var message = book.RemoveCategory(cat.Id);
+        if (message is not null) MessageBox.Show(this, message, "Ledger");
+        else Fill();
+    }
+
+    void Fill(string? select = null)
     {
         list.Items.Clear();
         foreach (var cat in book.Categories) list.Items.Add(cat);
         list.DisplayMember = nameof(Cat.Label);
+        if (select is null) return;
+        for (var i = 0; i < list.Items.Count; i++)
+        {
+            if (list.Items[i] is Cat cat && cat.Label.Equals(select, StringComparison.OrdinalIgnoreCase))
+            {
+                list.SelectedIndex = i;
+                break;
+            }
+        }
     }
 
-    static FlowLayoutPanel Row(params Control[] controls)
+    static Button DialogButton(string text) => new()
     {
-        var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        foreach (var control in controls) row.Controls.Add(control);
-        return row;
-    }
+        Text = text,
+        AutoSize = true,
+        AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        MinimumSize = new Size(108, 36),
+        Padding = new Padding(14, 6, 14, 6),
+        Margin = new Padding(0),
+    };
 }
 
 sealed class GoalDialog : Form
@@ -236,13 +289,28 @@ sealed class GoalDialog : Form
         MaximizeBox = false;
         MinimizeBox = false;
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(380, 180);
+        ClientSize = new Size(420, 240);
         BackColor = Theme.Surface;
         Font = new Font("Segoe UI", 10);
         var name = new TextBox { Text = goal.Name, Width = 320 };
         var amount = new TextBox { Text = Money.Input(goal.TargetCents), Width = 160 };
-        var save = new Button { Text = "Save", Width = 90, Height = 32 };
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, Width = 90, Height = 32 };
+        var save = new Button
+        {
+            Text = "Save",
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            MinimumSize = new Size(108, 36),
+            Padding = new Padding(14, 6, 14, 6),
+        };
+        var cancel = new Button
+        {
+            Text = "Cancel",
+            DialogResult = DialogResult.Cancel,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            MinimumSize = new Size(108, 36),
+            Padding = new Padding(14, 6, 14, 6),
+        };
         AcceptButton = save;
         CancelButton = cancel;
         save.Click += (_, _) =>
